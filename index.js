@@ -1,3 +1,5 @@
+const path = require("path");
+
 require("dotenv").config();
 const express = require("express");
 const mongoose = require("mongoose");
@@ -28,12 +30,10 @@ const productSchema = new mongoose.Schema({
 
 // Product Model
 const Product = mongoose.model("Product", productSchema);
-
-// Test Route
+// Serve the HTML file
 app.get("/", (req, res) => {
-  res.send("Products API is running successfully");
+  res.sendFile(path.join(__dirname, "index.html"));
 });
-
 // GET all products
 app.get("/products", async (req, res) => {
   try {
