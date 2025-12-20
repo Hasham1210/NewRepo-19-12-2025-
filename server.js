@@ -1,68 +1,119 @@
-require("dotenv").config();   
-
+require("dotenv").config();
 const express = require("express");
-const fs = require("fs");
+const mongoose = require("mongoose");
 
 const app = express();
-const PORT = process.env.PORT;
-
-
 app.use(express.json());
 
+// MongoDB Connection
+mongoose.connect(process.env.MONGODB_URI)
+  .then(() => console.log("MongoDB connected"))
+  .catch(err => console.error(err));
 
-
-
-
-
-function readProducts() {
-  const data = fs.readFileSync("products.json");
-  return JSON.parse(data);
-}
-
- 
-function saveProducts(products) {
-  fs.writeFileSync("products.json", JSON.stringify(products, null, 2));
-}
-// For all prodcs
- app.get("/products", (req, res) => {
-  const products = readProducts();
-  res.json(products);
-});
-
- 
-// For single single prodcs
-app.get("/product/:id", (req, res) => {
-  const products = readProducts();
-  const product = products.find(p => p.id === req.params.id);
-
-  if (!product) {
-    return res.status(404).json({ message: "Product not found" });
+// Product Schema
+const productSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: true
+  },
+  price: {
+    type: Number,
+    required: true
+  },
+  category: {
+    type: String,
+    required: true
   }
-
-  res.json(product);
 });
 
-// Adding NEw prodcsss(POST methid!).
-app.post("/product/:id", (req, res) => {
-  const products = readProducts();
+// Product Model
+const Product = mongoose.model("Product", productSchema);
 
-  const newProduct = {
-    id: req.params.id,
-    name: req.body.name,
-    price: req.body.price,
-    category: req.body.category
-  };
-
-  products.push(newProduct);
-  saveProducts(products);
-
-  res.status(201).json({
-    message: "Product created successfully",
-    product: newProduct
-  });
+// Test Route
+app.get("/", (req, res) => {
+  res.send("Products API is running successfully");
 });
 
+// GET all products
+app.get("/products", async (req, res) => {
+  try {
+    const products = await Product.find();
+    res.json(products);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
 
+// GET single product
+app.get("/product/:id", async (req, res) => {
+  try {
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+    res.json(product);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST new product
+app.post("/product", async (req, res) => {
+  try {
+    const product = await Product.create({
+      name: req.body.name,
+      price: req.body.price,
+      category: req.body.category
+    });
+
+    res.status(201).json({
+      message: "Product created successfully",
+      product
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// PUT update product
+app.put("/product/:id", async (req, res) => {
+  try {
+    const product = await Product.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true }
+    );
+
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+
+    res.json(product);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// DELETE product
+app.delete("/product/:id", async (req, res) => {
+  try {
+    const product = await Product.findByIdAndDelete(req.params.id);
+
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+
+    res.json({ message: "Product deleted successfully" });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Server
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+  console.log(`Server running on port ${PORT}`);
 });
+
+// Export for Vercel
+module.exports = app;
